@@ -142,7 +142,7 @@ model's thinking.
 | `AGENT_SYNTH_AFTER_STEPS` | `10` | after this many tool calls in one turn, an empty final answer forces a tool-less synthesis (spiral guard) |
 | `AGENT_DISPATCH` | `prose` | which parts of a completion may produce a tool call: `strict` \| `tolerant` \| `prose` \| `gate` (see `agent/config.py`) |
 | `AGENT_TIMEOUT` | `600` | seconds to wait for one llama.cpp request |
-| `AGENT_MODEL` | `gpt-oss-20b` | model name, informational only (recorded in traces) |
+| `AGENT_MODEL` | `gpt-oss-20b` | model name shown in the TUI, informational only |
 | `AGENT_ALLOW_EXEC` | off | `1`/`true` enables the `bash` tool without `--allow-exec` |
 | `AGENT_EXEC_TIMEOUT` | `60` | default seconds before a `bash` command is killed |
 | `AGENT_EXEC_TIMEOUT_MAX` | `300` | hard cap the model's per-command `timeout` can't exceed |
