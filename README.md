@@ -51,10 +51,6 @@ curl -L -o vendor/tiktoken/o200k_base.tiktoken \
 
 After this the agent tokenizes locally and never needs the internet.
 
-> A ready-made Ubuntu/CUDA setup script is in [`scripts/setup.sh`](scripts/setup.sh)
-> (system deps + venv + vocab, with `--llama` / `--model` to also build llama.cpp and
-> fetch the model).
-
 ---
 
 ## Step 1 — start llama.cpp (raw completion, no chat template)
@@ -143,6 +139,10 @@ model's thinking.
 | `AGENT_MIN_P` | `0.0` | min-p cutoff; `0` = disabled (only sent when > 0) |
 | `AGENT_REPEAT_PENALTY` | `1.0` | repetition penalty; `1.0` = none (only sent when ≠ 1.0) |
 | `AGENT_MAX_TURNS` | `25` | tool-loop circuit breaker |
+| `AGENT_SYNTH_AFTER_STEPS` | `10` | after this many tool calls in one turn, an empty final answer forces a tool-less synthesis (spiral guard) |
+| `AGENT_DISPATCH` | `prose` | which parts of a completion may produce a tool call: `strict` \| `tolerant` \| `prose` \| `gate` (see `agent/config.py`) |
+| `AGENT_TIMEOUT` | `600` | seconds to wait for one llama.cpp request |
+| `AGENT_MODEL` | `gpt-oss-20b` | model name, informational only (recorded in traces) |
 | `AGENT_ALLOW_EXEC` | off | `1`/`true` enables the `bash` tool without `--allow-exec` |
 | `AGENT_EXEC_TIMEOUT` | `60` | default seconds before a `bash` command is killed |
 | `AGENT_EXEC_TIMEOUT_MAX` | `300` | hard cap the model's per-command `timeout` can't exceed |
