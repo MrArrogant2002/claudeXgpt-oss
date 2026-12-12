@@ -56,20 +56,35 @@ def atomic_write(path, content, backup_dir=None):
     Returns the prior text (or None if the file is new). Refreshes the read-state."""
     p = Path(path)
     prior = None
+    newline = "\n"
+    mode = None
     if p.exists():
-        prior = p.read_text(encoding="utf-8", errors="replace")
+        raw = p.read_bytes()
+        prior = raw.decode("utf-8", errors="replace").replace("\r\n", "\n")
+        # The tools read and match text with universal newlines (\r\n -> \n). Keep a
+        # CRLF file CRLF on disk, or one edit would rewrite every line ending.
+        if b"\r\n" in raw and raw.count(b"\r\n") == raw.count(b"\n"):
+            newline = "\r\n"
+        mode = p.stat().st_mode & 0o7777
         if backup_dir:
             bd = Path(backup_dir)
             bd.mkdir(parents=True, exist_ok=True)
             stamp = int(time.time() * 1000)
-            (bd / f"{p.name}.{stamp}.bak").write_text(prior, encoding="utf-8", errors="replace")
+            (bd / f"{p.name}.{stamp}.bak").write_bytes(raw)  # exact prior bytes
 
     fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix=".agent-tmp-", suffix=p.suffix or ".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
-            f.write(content)
+            f.write(content.replace("\r\n", "\n").replace("\n", newline))
             f.flush()
             os.fsync(f.fileno())
+        # mkstemp creates the file 0600; give it the old file's mode, or the
+        # usual umask-based mode for a new file, so an edit can't change access.
+        if mode is None:
+            umask = os.umask(0)
+            os.umask(umask)
+            mode = 0o666 & ~umask
+        os.chmod(tmp, mode)
         os.replace(tmp, str(p))
     finally:
         if os.path.exists(tmp):
@@ -78,7 +93,8 @@ def atomic_write(path, content, backup_dir=None):
             except OSError:
                 pass
 
-    record_read(path, content)  # the file now matches what we wrote -> stays "fresh"
+    # The file now matches what we wrote (as the read tool will see it) -> "fresh".
+    record_read(path, content.replace("\r\n", "\n"))
     return prior
 
 

@@ -84,6 +84,12 @@ def _grep_rg(args, sandbox):
             matched += 1
             if matched >= max_matches:
                 break
+    if not out and proc.returncode == 2:
+        # rg exits 2 on errors (a bad regex, an unreadable path). Without this the
+        # error read as "(no matches)", which the model takes as a real answer.
+        err = (proc.stderr or "").strip().splitlines()
+        detail = " ".join(line.strip() for line in err[-3:]) or "ripgrep failed"
+        return f"ERROR: search failed: {detail}"
     return "\n".join(out) if out else "(no matches)"
 
 

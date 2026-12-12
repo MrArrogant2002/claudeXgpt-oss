@@ -9,6 +9,9 @@ grep → read), the way Claude Code does — no embeddings, no index.
 Built on one machine, run on another (the one with the model). Instructions below
 are for the **model machine**.
 
+> **Full project guide:** [`PROJECT_GUIDE.md`](PROJECT_GUIDE.md) explains every part of
+> the project, setup, testing and a laptop test checklist.
+>
 > **Documentation:** design notes and build plans live in [`docs/`](docs/) — see
 > [`docs/README.md`](docs/README.md) for the index. The Harmony protocol reference is
 > [`docs/harmony-reference.md`](docs/harmony-reference.md).

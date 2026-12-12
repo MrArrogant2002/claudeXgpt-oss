@@ -4,7 +4,7 @@
 # PINNED EXACTLY. openai-harmony is the prompt renderer: a version change alters
 # the prompt bytes and therefore the results, so an unpinned install silently
 # invalidates comparison across runs. Record these versions in the run manifest
-# (agent/trace.py writes them automatically).
+# (for example in your eval notes; the code does not write a manifest yet).
 openai-harmony==0.0.8
 requests==2.34.2
 

@@ -1,7 +1,7 @@
 """Write tier — edit / write / multi_edit (Claude Code contracts).
 
-These are the only tools with `check_permissions`, so the permission engine gates
-exactly them (and nothing else). All mutations are read-before-write, freshness-
+These tools (and bash, see bash_tool.py) carry `check_permissions`, so the permission
+engine gates them; read-only tools are not gated. All mutations are read-before-write, freshness-
 checked, atomic, reversible (backups), and return a unified diff. The Sandbox is the
 hard wall underneath; these add the precise, fail-closed policy on top.
 """

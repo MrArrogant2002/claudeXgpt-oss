@@ -3,7 +3,8 @@
 Every *managed* (mutating) tool call passes through `resolve()` before it runs.
 Resolution order, first decision wins:
 
-  0. tool not managed (no check_permissions) -> allow  (bash & read-only tools untouched)
+  0. tool not managed (no check_permissions) -> allow  (read-only tools untouched;
+     edit/write/multi_edit and bash are managed)
   1. always-deny sensitive paths (.env, .git, keys, vendor, .venv…) — even under bypass
   2. configured deny rule / session-deny            (deny always wins)
   3. tool.check_permissions(args, sandbox) == deny   (e.g. path escapes the sandbox)
@@ -95,7 +96,7 @@ class PermissionEngine:
 
     # The callback passed to loop.run_turn(can_use_tool=...).
     def can_use_tool(self, tool, args, sandbox) -> Decision:
-        # 0. Only tools that opt in (edit/write/multi_edit) are managed; bash and
+        # 0. Only tools that opt in (edit/write/multi_edit and bash) are managed;
         #    read-only tools carry no check_permissions and are left untouched.
         if getattr(tool, "check_permissions", None) is None:
             return Decision(ALLOW)

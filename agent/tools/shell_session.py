@@ -24,7 +24,7 @@ import time
 import uuid
 from pathlib import Path
 
-from .. import config, containment
+from .. import containment
 
 _ACTIVATE_CANDIDATES = (
     (".venv", "bin", "activate"),       # POSIX venv

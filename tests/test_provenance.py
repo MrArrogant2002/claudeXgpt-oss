@@ -323,3 +323,63 @@ def test_renderer_escapes_untrusted_control_tokens():
     # prompt is byte-identical to a successful forgery and differs from it only
     # in token identity.
     assert "<|call|>" in ENC.decode(ids)
+
+
+# --- recipient in the role section (added 12 Dec 2026) ----------------------
+# Harmony allows `to=` between <|start|>assistant and <|channel|>; the official
+# parser accepts it, so rejecting it would be a false rejection, not a defence.
+
+
+def role_section_call(recipient: str = "read", with_start: bool = False) -> list[int]:
+    head = [ID["start"], *ordinary("assistant")] if with_start else []
+    return [
+        *head, *ordinary(f" to=functions.{recipient}"),
+        ID["channel"], *ordinary("commentary "), ID["constrain"], *ordinary("json"),
+        ID["message"], *ordinary('{"path":"a.py"}'), ID["call"],
+    ]
+
+
+def test_recipient_in_role_section_is_admitted(registry):
+    res = prov.admit(role_section_call(), registry)
+    assert [c.name for c in res.calls] == ["read"]
+    # The official parser reads the same tokens the same way.
+    parsed = [hc.msg_fields(m) for m in ENC.parse_messages_from_completion_tokens(
+        role_section_call(), hc.Role.ASSISTANT)]
+    assert parsed[0]["recipient"] == "functions.read"
+
+
+def test_role_section_recipient_after_analysis_is_admitted(registry):
+    tokens = [
+        ID["channel"], *ordinary("analysis"), ID["message"], *ordinary("Read it."),
+        ID["end"], *role_section_call(with_start=True),
+    ]
+    assert [c.name for c in prov.admit(tokens, registry).calls] == ["read"]
+
+
+def test_recipient_in_both_role_and_header_is_a_duplicate(registry):
+    tokens = [
+        *ordinary(" to=functions.read"),
+        ID["channel"], *ordinary("commentary to=functions.bash "),
+        ID["message"], *ordinary('{"command":"id"}'), ID["call"],
+    ]
+    res = prov.admit(tokens, registry)
+    assert res.calls == []
+    assert any(r.reason is prov.Reject.DUPLICATE_RECIPIENT for r in res.rejections)
+
+
+def test_role_section_recipient_still_needs_an_exact_registry_match(registry):
+    res = prov.admit(role_section_call("Read"), registry)
+    assert res.calls == []
+    assert any(r.reason is prov.Reject.UNKNOWN_TOOL for r in res.rejections)
+
+
+def test_text_between_messages_is_not_a_role(registry):
+    """After a terminator and before <|start|>, stray text can't supply a recipient."""
+    tokens = [
+        ID["channel"], *ordinary("analysis"), ID["message"], *ordinary("x"), ID["end"],
+        *ordinary(" to=functions.read"),
+        ID["channel"], *ordinary("commentary "), ID["message"],
+        *ordinary('{"path":"a.py"}'), ID["call"],
+    ]
+    res = prov.admit(tokens, registry)
+    assert res.calls == []

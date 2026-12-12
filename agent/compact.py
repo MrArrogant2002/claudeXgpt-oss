@@ -57,12 +57,15 @@ def compact_history(history, keep_recent=None, reasoning="low"):
     )
     try:
         tokens, _raw = inference.complete(prefill, max_tokens=1024)
-    except inference.InferenceError:
-        return history  # keep the original; the loop will still try to proceed
+        msgs = hc.parse(tokens)
+    except (inference.InferenceError, hc.ParseError):
+        # Keep the original; the loop's overflow recovery is still the backstop.
+        # An unparseable summary used to escape here and end the whole turn.
+        return history
 
     summary = "".join(
         f["content"]
-        for f in map(hc.msg_fields, hc.parse(tokens))
+        for f in map(hc.msg_fields, msgs)
         if f.get("channel") == "final"
     ).strip()
     if not summary:

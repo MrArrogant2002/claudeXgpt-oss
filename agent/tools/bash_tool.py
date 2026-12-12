@@ -15,7 +15,6 @@ permission engine remain the real trust boundary; prefer running the whole agent
 container when the repo is not trusted.
 """
 
-import os
 import re
 import shutil
 import subprocess

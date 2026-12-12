@@ -6,7 +6,6 @@ and a left-gutter notice. Pure stdlib; colors via theme.paint (no-ops when disab
 import os
 import shutil
 
-from . import theme
 from .theme import GLYPH, USE_UNICODE, paint
 
 _VERSION = "0.4"

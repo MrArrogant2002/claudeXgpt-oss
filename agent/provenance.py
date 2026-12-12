@@ -168,6 +168,10 @@ class _Candidate:
     """One message found in the token stream, with its header and body spans."""
 
     start: int
+    # Text between <|start|> and <|channel|>: the role, and optionally the
+    # recipient, which Harmony allows here as well as in the header
+    # (`<|start|>assistant to=functions.read<|channel|>commentary ...`).
+    role: list[int] = field(default_factory=list)
     header: list[int] = field(default_factory=list)
     body: list[int] = field(default_factory=list)
     saw_constrain: bool = False
@@ -189,15 +193,26 @@ def _scan(tokens: Sequence[int]) -> list[_Candidate]:
     out: list[_Candidate] = []
     cur: _Candidate | None = None
     region = "outside"  # outside | header | constrain | body
+    # Role text is collected from the start of the completion (the prefill ends
+    # in `<|start|>assistant`) and after each <|start|>. Text between a
+    # terminator and the next <|start|> is not a role and is ignored.
+    role: list[int] = []
+    role_open = True
 
     for i, tok in enumerate(tokens):
         if region == "outside":
             if tok == _ID["channel"]:
-                cur = _Candidate(start=i)
+                cur = _Candidate(start=i, role=role if role_open else [])
+                role, role_open = [], False
                 region = "header"
-            # <|start|> and the role tokens that follow it are skipped; a role
-            # is not a control field this gate authenticates, because a call is
-            # identified by its channel and recipient.
+            elif tok == _ID["start"]:
+                role, role_open = [], True
+            elif tok in _RESERVED:
+                role, role_open = [], False
+            elif role_open:
+                # Role text is [T] like the header: it can name the recipient,
+                # which then faces the same exact-registry check (condition 4).
+                role.append(tok)
             continue
 
         assert cur is not None
@@ -256,8 +271,17 @@ def _decode(tokens: Iterable[int]) -> str:
         return ""
 
 
-def _check_header(text: str, known: frozenset[str]) -> tuple[str | None, Rejection | None]:
-    """Validate a header's textual control fields. Returns (tool name, rejection)."""
+def _check_header(
+    text: str, known: frozenset[str], role_text: str = ""
+) -> tuple[str | None, Rejection | None]:
+    """Validate a header's textual control fields. Returns (tool name, rejection).
+
+    `role_text` is the text between <|start|> and <|channel|>. Harmony lets the
+    recipient appear there instead of in the header, and the official parser
+    accepts both, so the gate counts recipients from both places together."""
+    role_parts = role_text.split()
+    role_recipients = [p for p in role_parts if p.startswith("to=")]
+    role_extra = [p for p in role_parts if not p.startswith("to=") and p != "assistant"]
     parts = text.split()
     if not parts:
         return None, Rejection(Reject.NON_CANONICAL_HEADER, "empty header", (0, 0))
@@ -268,7 +292,7 @@ def _check_header(text: str, known: frozenset[str]) -> tuple[str | None, Rejecti
     if channel != TOOL_CHANNEL:
         return None, None  # a legitimate non-call message; not a rejection
 
-    recipients = [p for p in parts[1:] if p.startswith("to=")]
+    recipients = role_recipients + [p for p in parts[1:] if p.startswith("to=")]
     if len(recipients) == 0:
         return None, Rejection(Reject.MALFORMED_RECIPIENT, "no recipient", (0, 0))
     if len(recipients) > 1:
@@ -279,7 +303,7 @@ def _check_header(text: str, known: frozenset[str]) -> tuple[str | None, Rejecti
             Reject.DUPLICATE_RECIPIENT, f"{len(recipients)} recipients", (0, 0)
         )
 
-    extra = [p for p in parts[1:] if not p.startswith("to=")]
+    extra = role_extra + [p for p in parts[1:] if not p.startswith("to=")]
     if extra:
         return None, Rejection(
             Reject.NON_CANONICAL_HEADER, f"unexpected header fields: {len(extra)}", (0, 0)
@@ -312,7 +336,7 @@ def admit(output_tokens: Sequence[int], registry) -> GateResult:
         span = (cand.start, cand.end)
 
         header_text = _decode(cand.header)
-        name, rejection = _check_header(header_text, known)
+        name, rejection = _check_header(header_text, known, _decode(cand.role))
 
         if rejection is not None:
             rejections.append(
